@@ -1,0 +1,228 @@
+-- by tokiox/bed
+-- selling more in https://discord.gg/AYW3MNAA
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LocalPlayer = Players.LocalPlayer
+
+
+local function getClosestPlayer()
+    if not LocalPlayer.Character or not LocalPlayer.Character.PrimaryPart then return nil end
+
+    local closestPlayer
+    local shortestDistance = math.huge
+    local myPos = LocalPlayer.Character.PrimaryPart.Position
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character.PrimaryPart then
+            local dist = (player.Character.PrimaryPart.Position - myPos).Magnitude
+            if dist < shortestDistance then
+                shortestDistance = dist
+                closestPlayer = player
+            end
+        end
+    end
+    return closestPlayer
+end
+
+
+local function showNotify(adminName)
+    local existing = LocalPlayer.PlayerGui:FindFirstChild("FinalCorrectNotify")
+    if existing then existing:Destroy() end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "FinalCorrectNotify"
+    gui.ResetOnSpawn = false
+    gui.IgnoreGuiInset = true
+    gui.Parent = LocalPlayer.PlayerGui
+
+    local label = Instance.new("TextLabel", gui)
+    label.Size = UDim2.new(1, 0, 0, 100)
+    label.Position = UDim2.new(0, 0, 0.82, 0)
+    label.BackgroundTransparency = 1
+    label.Text = adminName .. " ran \"jumpscare\" on you! BOO!"
+    label.TextColor3 = Color3.new(1, 1, 1)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 38.75
+    label.RichText = true
+
+    local stroke = Instance.new("UIStroke", label)
+    stroke.Thickness = 1.96 -- ErhÃ¶ht von 1.6 um ca. 5% + 0.05
+    stroke.Transparency = 0.15
+    stroke.Color = Color3.new(0, 0, 0)
+
+    task.delay(8, function()
+        local info = TweenInfo.new(0.6)
+        TweenService:Create(label, info, {TextTransparency = 1}):Play()
+        TweenService:Create(stroke, info, {Transparency = 1}):Play()
+        task.wait(0.6)
+        gui:Destroy()
+    end)
+end
+
+
+-- Jumpscare
+
+local function applyFixedJumpscare()
+    local camera = workspace.CurrentCamera
+    
+    local timModel = ReplicatedStorage.Models.Animals:FindFirstChild("Tim Cheese")
+    local timSound = ReplicatedStorage.Sounds.Animals:FindFirstChild("Tim Cheese")
+    
+    if not timModel or not timSound then return end
+    
+    local tim = timModel:Clone()
+    local sound = timSound:Clone()
+    
+    tim.Parent = camera
+    sound.Parent = tim.PrimaryPart
+    sound.Volume = 10
+    sound:Play()
+
+    local colorCorrection = Instance.new("ColorCorrectionEffect", camera)
+    colorCorrection.Saturation = -0.1
+    colorCorrection.Contrast = 0.2
+
+    local depthOfField = Instance.new("DepthOfFieldEffect", camera)
+    depthOfField.FocusDistance = 8
+    depthOfField.FarIntensity = 1
+    depthOfField.InFocusRadius = 2
+
+    local flashGui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+    flashGui.IgnoreGuiInset = true
+    
+    local flash = Instance.new("Frame", flashGui)
+    flash.Size = UDim2.new(1, 0, 1, 0)
+    flash.BackgroundColor3 = Color3.new(0, 0, 0)
+    flash.BackgroundTransparency = 1
+
+    BackgroundTransparency auf 0.45 (entspricht ca. 15% dunkler als 0.8)
+    TweenService:Create(flash, TweenInfo.new(0.08), {BackgroundTransparency = 0.50}):Play()
+    task.delay(0.08, function()
+        TweenService:Create(flash, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
+    end)
+
+    local startTime = tick()
+    local farPos = CFrame.new(0, -20, -15) * CFrame.Angles(0, math.pi, 0)
+    local nearPos = CFrame.new(0, -6, -8) * CFrame.Angles(0, math.pi, 0)
+
+    local conn
+    conn = RunService.RenderStepped:Connect(function()
+        local t = tick() - startTime
+        local cf
+
+        if t < 0.3 then
+            cf = farPos:Lerp(nearPos, (t/0.3)^3)
+        elseif t < 4.3 then
+            cf = nearPos * CFrame.new(math.random(-5, 5)/100, math.random(-5, 5)/100, math.random(-5, 5)/100)
+        elseif t < 4.8 then
+            cf = nearPos:Lerp(farPos, math.sin((t-4.3)/0.5 * math.pi/2))
+        else
+            conn:Disconnect()
+            tim:Destroy()
+            sound:Destroy()
+            flashGui:Destroy()
+            colorCorrection:Destroy()
+            depthOfField:Destroy()
+            return
+        end
+
+        tim:PivotTo(camera.CFrame * cf)
+    end)
+
+    local closest = getClosestPlayer()
+    showNotify(closest and closest.Name or "Someone")
+end
+
+
+local gui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+gui.ResetOnSpawn = false
+
+local mainFrame = Instance.new("Frame", gui)
+mainFrame.Size = UDim2.new(0, 300, 0, 150)
+mainFrame.Position = UDim2.new(0.5, -150, 0.5, -75)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
+
+local title = Instance.new("TextLabel", mainFrame)
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundTransparency = 1
+title.Text = "Bed Hub"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+
+local hideKeyBox = Instance.new("TextBox", mainFrame)
+hideKeyBox.PlaceholderText = "Hide Key (e.g. V)"
+hideKeyBox.Size = UDim2.new(0.9, 0, 0, 30)
+hideKeyBox.Position = UDim2.new(0.05, 0, 0.3, 0)
+hideKeyBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+hideKeyBox.TextColor3 = Color3.new(1, 1, 1)
+hideKeyBox.Text = "V"
+Instance.new("UICorner", hideKeyBox)
+
+local execKeyBox = Instance.new("TextBox", mainFrame)
+execKeyBox.PlaceholderText = "Execute Key (e.g. B)"
+execKeyBox.Size = UDim2.new(0.9, 0, 0, 30)
+execKeyBox.Position = UDim2.new(0.05, 0, 0.55, 0)
+execKeyBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+execKeyBox.TextColor3 = Color3.new(1, 1, 1)
+execKeyBox.Text = "B"
+Instance.new("UICorner", execKeyBox)
+
+local execButton = Instance.new("TextButton", mainFrame)
+execButton.Size = UDim2.new(0.9, 0, 0, 35)
+execButton.Position = UDim2.new(0.05, 0, 0.75, 0)
+execButton.Text = "Execute Jumpscare"
+execButton.Font = Enum.Font.GothamBold
+execButton.TextColor3 = Color3.new(1, 1, 1)
+execButton.BackgroundColor3 = Color3.fromRGB(190, 50, 50)
+Instance.new("UICorner", execButton)
+
+-- Draggable Logic
+local dragging, dragInput, dragStart, startPos
+mainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+end)
+
+local function parseKeyToEnum(keyText)
+    keyText = keyText:upper()
+    for _, k in pairs(Enum.KeyCode:GetEnumItems()) do
+        if k.Name == keyText then return k end
+    end
+    return nil
+end
+
+execButton.MouseButton1Click:Connect(applyFixedJumpscare)
+
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    local hideKey = parseKeyToEnum(hideKeyBox.Text)
+    local execKey = parseKeyToEnum(execKeyBox.Text)
+
+    if hideKey and input.KeyCode == hideKey then
+        mainFrame.Visible = not mainFrame.Visible
+    end
+    if execKey and input.KeyCode == execKey then
+        applyFixedJumpscare()
+    end
+end)
